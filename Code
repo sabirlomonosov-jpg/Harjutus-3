@@ -1,0 +1,555 @@
+/***********************
+ * ON OPEN MENU
+ ***********************/
+function onOpen() {
+  SpreadsheetApp.getUi()
+    .createMenu('Minu Makrod')
+    .addItem('Logi e-post', 'logUserEmail')
+    .addItem('Saada test email', 'sendEmailIfNeededPrompt')
+    .addSeparator()
+    .addItem('Tõlgi synavara', 'onEditPrompt')
+    .addSeparator()
+    .addItem('Loo Drive kaust', 'driveExample')
+    .addItem('Loo Kalender sündmused', 'calendarExample')
+    .addItem('Loo dokument', 'documentExample')
+    .addItem('Loo andmeleht', 'createDataSheet')
+    .addItem('Loo küsitlus', 'createSurveyForm')
+    .addItem('Salvesta atribuut', 'setUserProperty')
+    .addItem('Too API andmed', 'fetchExternalData')
+    .addItem('Base64 kodeeri/dekodeeri', 'encodeDecodePrompt')
+    .addItem('Näita dialoogi', 'showHtmlDialog')
+    .addToUi();
+}
+
+/***********************
+ * ON EDIT (tõlkimine A veerus)
+ ***********************/
+function onEdit(e) {
+  if (!e) return;
+
+  const range = e.range;
+  const sheet = range.getSheet();
+
+  if (sheet.getName() !== "synavara" || range.getColumn() !== 1) return;
+
+  for (let i = 0; i < range.getNumRows(); i++) {
+    const row = range.getRow() + i;
+    const cellValue = sheet.getRange(row, 1).getValue();
+
+    if (!cellValue) {
+      sheet.getRange(row, 2, 1, 4).clearContent();
+      sheet.getRange(row, 1, 1, 5).setBackground(null);
+      continue;
+    }
+
+    try {
+      sheet.getRange(row, 2).setValue(LanguageApp.translate(cellValue, 'en', 'et'));
+      sheet.getRange(row, 3).setValue(LanguageApp.translate(cellValue, 'en', 'fr'));
+      sheet.getRange(row, 4).setValue(LanguageApp.translate(cellValue, 'en', 'ja'));
+      sheet.getRange(row, 5).setValue(LanguageApp.translate(cellValue, 'en', 'lv'));
+
+      sheet.getRange(row, 1, 1, 5).setBackground("#d9ead3");
+      Logger.log("Tõlgitud: " + cellValue);
+
+    } catch(error) {
+      sheet.getRange(row, 1, 1, 5).setBackground("#f4cccc");
+      sheet.getRange(row, 2).setValue("Viga");
+      Logger.log("Viga: " + error);
+    }
+  }
+}
+
+/***********************
+ * DRIVE
+ ***********************/
+function driveExample() {
+
+  const ui = SpreadsheetApp.getUi();
+
+  // Küsi kausta nimi
+  const response = ui.prompt(
+    "Kausta loomine",
+    "Sisesta kausta nimi:",
+    ui.ButtonSet.OK_CANCEL
+  );
+
+  if (response.getSelectedButton() !== ui.Button.OK) {
+    ui.alert("Toiming katkestati.");
+    return;
+  }
+
+  const folderName = response.getResponseText().trim();
+
+  if (!folderName) {
+    ui.alert("Kausta nimi ei tohi olla tühi.");
+    return;
+  }
+
+  // Loo kaust
+  const folder = DriveApp.createFolder(folderName);
+
+  // Link
+  const folderUrl = folder.getUrl();
+
+  Logger.log(`Kaust loodud: ${folder.getName()}`);
+  Logger.log(`Kausta link: ${folderUrl}`);
+
+  ui.alert(
+    "✅ Kaust loodud",
+    `Kausta nimi: ${folder.getName()}\n\nLink:\n${folderUrl}`,
+    ui.ButtonSet.OK
+  );
+}
+
+/***********************
+ * CALENDAR
+ ***********************/
+function calendarExample() {
+
+  const ui = SpreadsheetApp.getUi();
+
+  // Küsi sündmuse nimi
+  const nameResponse = ui.prompt(
+    "Kalendri sündmus",
+    "Sisesta sündmuse nimi:",
+    ui.ButtonSet.OK_CANCEL
+  );
+
+  if (nameResponse.getSelectedButton() !== ui.Button.OK) {
+    ui.alert("Toiming katkestati.");
+    return;
+  }
+
+  const eventName = nameResponse.getResponseText().trim();
+
+  if (!eventName) {
+    ui.alert("Sündmuse nimi ei tohi olla tühi.");
+    return;
+  }
+
+  // Küsi alguskuupäev
+  const startResponse = ui.prompt(
+    "Alguskuupäev",
+    "Sisesta alguskuupäev ja kellaaeg kujul:\n2026-05-10 10:00",
+    ui.ButtonSet.OK_CANCEL
+  );
+
+  if (startResponse.getSelectedButton() !== ui.Button.OK) {
+    ui.alert("Toiming katkestati.");
+    return;
+  }
+
+  // Küsi lõppkuupäev
+  const endResponse = ui.prompt(
+    "Lõppkuupäev",
+    "Sisesta lõppkuupäev ja kellaaeg kujul:\n2026-05-10 12:00",
+    ui.ButtonSet.OK_CANCEL
+  );
+
+  if (endResponse.getSelectedButton() !== ui.Button.OK) {
+    ui.alert("Toiming katkestati.");
+    return;
+  }
+
+  // Teisendame kuupäevad
+  const start = new Date(startResponse.getResponseText());
+  const end = new Date(endResponse.getResponseText());
+
+  // Kontrollime kuupäevi
+  if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+    ui.alert("Vale kuupäeva formaat.");
+    return;
+  }
+
+  if (end <= start) {
+    ui.alert("Lõppkuupäev peab olema hiljem kui alguskuupäev.");
+    return;
+  }
+
+  // Kalender
+  const calendar = CalendarApp.getDefaultCalendar();
+
+  // Loo sündmus
+  const event = calendar.createEvent(
+    eventName,
+    start,
+    end
+  );
+
+  Logger.log(`Sündmus loodud: ${event.getTitle()}`);
+
+  // Link sündmusele
+  const eventUrl = event.getHtmlLink();
+
+  ui.alert(
+    "✅ Sündmus loodud",
+    `Sündmus: ${event.getTitle()}
+
+Algus:
+${start}
+
+Lõpp:
+${end}
+
+Link:
+${eventUrl}`,
+    ui.ButtonSet.OK
+  );
+}
+
+/***********************
+ * DOCUMENT
+ ***********************/
+function documentExample() {
+
+  const ui = SpreadsheetApp.getUi();
+
+  // Küsi dokumendi nimi
+  const response = ui.prompt(
+    "Dokumendi loomine",
+    "Sisesta dokumendi nimi:",
+    ui.ButtonSet.OK_CANCEL
+  );
+
+  if (response.getSelectedButton() !== ui.Button.OK) {
+    ui.alert("Toiming katkestati.");
+    return;
+  }
+
+  const docName = response.getResponseText().trim();
+
+  if (!docName) {
+    ui.alert("Dokumendi nimi ei tohi olla tühi.");
+    return;
+  }
+
+  // Loo dokument
+  const doc = DocumentApp.create(docName);
+
+  const body = doc.getBody();
+
+  body.appendParagraph(docName)
+    .setHeading(DocumentApp.ParagraphHeading.HEADING1);
+
+  body.appendParagraph("Tere, see on automaatselt loodud dokument.");
+
+  body.appendListItem("Esimene punkt");
+  body.appendListItem("Teine punkt");
+
+  body.appendTable([
+    ["Nimi", "Vanus"],
+    ["Mark", "20"]
+  ]);
+
+  const docUrl = doc.getUrl();
+
+  Logger.log(`Dokument loodud: ${doc.getName()}`);
+
+  ui.alert(
+    "✅ Dokument loodud",
+    `Dokumendi nimi: ${doc.getName()}\n\nLink:\n${docUrl}`,
+    ui.ButtonSet.OK
+  );
+}
+
+/***********************
+ * SHEETS
+ ***********************/
+function createDataSheet() {
+
+  const ui = SpreadsheetApp.getUi();
+
+  // Küsi lehe nimi
+  const response = ui.prompt(
+    "Töölehe loomine",
+    "Sisesta töölehe nimi:",
+    ui.ButtonSet.OK_CANCEL
+  );
+
+  if (response.getSelectedButton() !== ui.Button.OK) {
+    ui.alert("Toiming katkestati.");
+    return;
+  }
+
+  const sheetName = response.getResponseText().trim();
+
+  if (!sheetName) {
+    ui.alert("Töölehe nimi ei tohi olla tühi.");
+    return;
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  // Loo tööleht
+  const sheet = ss.insertSheet(sheetName);
+
+  // Päised
+  sheet.getRange(1, 1, 1, 3)
+    .setValues([["Nimi", "Vanus", "E-post"]])
+    .setFontWeight("bold");
+
+  // Andmed
+  sheet.getRange(2, 1, 3, 3).setValues([
+    ["Mari", 22, "mari@email.com"],
+    ["Jaan", 30, "jaan@email.com"],
+    ["Kati", 27, "kati@email.com"]
+  ]);
+
+  Logger.log(`Tööleht loodud: ${sheetName}`);
+
+  ui.alert(
+    "✅ Tööleht loodud",
+    `Töölehe nimi: ${sheetName}`,
+    ui.ButtonSet.OK
+  );
+}
+
+/***********************
+ * FORMS
+ ***********************/
+function createSurveyForm() {
+
+  const ui = SpreadsheetApp.getUi();
+
+  // Küsime kasutajalt vormi nime
+  const response = ui.prompt(
+    "Uue vormi loomine",
+    "Sisesta vormi nimi:",
+    ui.ButtonSet.OK_CANCEL
+  );
+
+  // Kui kasutaja katkestas
+  if (response.getSelectedButton() !== ui.Button.OK) {
+    ui.alert("Toiming katkestati.");
+    return;
+  }
+
+  const formName = response.getResponseText().trim();
+
+  // Kontrollime nime
+  if (!formName) {
+    ui.alert("Vormi nimi ei tohi olla tühi.");
+    return;
+  }
+
+  // Loome vormi
+  const form = FormApp.create(formName);
+
+  // Küsimused
+  form.addMultipleChoiceItem()
+    .setTitle("Kuidas hindate meie teenust?")
+    .setChoiceValues([
+      "Väga hea",
+      "Hea",
+      "Rahuldav",
+      "Halb"
+    ]);
+
+  form.addTextItem()
+    .setTitle("Mis teile kõige rohkem meeldis?");
+
+  form.addCheckboxItem()
+    .setTitle("Milliseid teenuseid kasutasite?")
+    .setChoiceValues([
+      "Tugi",
+      "Konsultatsioon",
+      "Veebileht"
+    ]);
+
+  // Vormi link
+  const formUrl = form.getPublishedUrl();
+
+  // Logisse
+  Logger.log(`Vorm loodud: ${form.getTitle()}`);
+  Logger.log(`Vormi link: ${formUrl}`);
+
+  // Kuvame kasutajale lingi
+  ui.alert(
+    "✅ Vorm edukalt loodud",
+    `Vormi nimi: ${form.getTitle()}\n\nVormi link:\n${formUrl}`,
+    ui.ButtonSet.OK
+  );
+}
+
+/***********************
+ * PROPERTIES
+ ***********************/
+function setUserProperty() {
+  const props = PropertiesService.getUserProperties();
+  const KEY = "projektinimi";
+  const VALUE = "Minu projekt";
+  props.setProperty(KEY, VALUE);
+  Logger.log(`Atribuut "${KEY}" salvestati väärtusega: ${VALUE}`);
+}
+
+/***********************
+ * API FETCH
+ ***********************/
+function fetchExternalData() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ui = SpreadsheetApp.getUi();
+
+  // Naljade API
+  const url = "https://official-joke-api.appspot.com/jokes/ten";
+  const sheetName = "Naljad";
+
+  try {
+    const response = UrlFetchApp.fetch(url);
+    const jokes = JSON.parse(response.getContentText());
+
+    // Kontrollime, kas andmeid tuli
+    if (!jokes || jokes.length === 0) {
+      ui.alert("Nalju ei leitud.");
+      return;
+    }
+
+    // Loome või leiame lehe
+    let sheet = ss.getSheetByName(sheetName);
+
+    if (!sheet) {
+      sheet = ss.insertSheet(sheetName);
+
+      // Päised
+      sheet.appendRow(["Tüüp", "Nali", "Punchline"]);
+
+      // Kujundus
+      sheet.getRange("1:1")
+        .setFontWeight("bold")
+        .setBackground("#ffd966");
+    }
+
+    // Valmistame andmed ette
+    const dataToPush = jokes.map(joke => {
+      return [
+        joke.type || "Tüüp puudub",
+        joke.setup || "Nali puudub",
+        joke.punchline || "Lõpp puudub"
+      ];
+    });
+
+    // Lisame tabelisse
+    const lastRow = sheet.getLastRow();
+
+    sheet.getRange(
+      lastRow + 1,
+      1,
+      dataToPush.length,
+      3
+    ).setValues(dataToPush);
+
+    ui.alert(
+      "😂 Edukas!",
+      "Lisati " + dataToPush.length + " uut nalja.",
+      ui.ButtonSet.OK
+    );
+
+  } catch (e) {
+    ui.alert("Viga: " + e.toString());
+  }
+}
+
+/***********************
+ * BASE64
+ ***********************/
+function encodeDecodeMessage(text, action) {
+
+  // Кодирование
+  if (action === "encode") {
+    const result = Utilities.base64Encode(text);
+
+    Logger.log(`Originaaltekst: ${text}`);
+    Logger.log(`Kodeeritud tekst: ${result}`);
+
+    SpreadsheetApp.getUi().alert(
+      "Kodeerimine valmis",
+      `Sinu kodeeritud sõnum:\n\n${result}`,
+      SpreadsheetApp.getUi().ButtonSet.OK
+    );
+
+    return result;
+  }
+
+  // Декодирование
+  if (action === "decode") {
+    const result = Utilities.base64Decode(text);
+    const decoded = Utilities.newBlob(result).getDataAsString();
+
+    Logger.log(`Kodeeritud tekst: ${text}`);
+    Logger.log(`Dekodeeritud tekst: ${decoded}`);
+
+    SpreadsheetApp.getUi().alert(
+      "Dekodeerimine valmis",
+      `Sinu dekodeeritud sõnum:\n\n${decoded}`,
+      SpreadsheetApp.getUi().ButtonSet.OK
+    );
+
+    return decoded;
+  }
+
+  Logger.log('Kasuta tegevust "encode" või "decode"');
+
+  SpreadsheetApp.getUi().alert(
+    'Viga',
+    'Kasuta tegevust "encode" või "decode"',
+    SpreadsheetApp.getUi().ButtonSet.OK
+  );
+}
+
+/***********************
+ * HTML DIALOG
+ ***********************/
+function showHtmlDialog() {
+  const html = HtmlService.createHtmlOutput(`
+    <div style="font-family: Arial; text-align: center; padding: 20px;">
+      <h2>Tere, see on dialoog!</h2>
+      <p>See dialoog kasutab Google Apps Script HTMLService võimalusi.</p>
+      <h3>Luuletus</h3>
+      <p>
+        Kood loob lehe ja andmed seab,<br>
+        API-st infot rõõmsalt toob.<br>
+        Base64 kõik ära peidab,<br>
+        Apps Script targalt tööd nüüd koob.
+      </p>
+    </div>
+  `).setWidth(400).setHeight(300);
+
+  SpreadsheetApp.getUi().showModalDialog(html, "Minu dialoog");
+}
+
+/***********************
+ * EMAIL
+ ***********************/
+function logUserEmail() {
+  Logger.log(`Kasutaja e-post: ${Session.getActiveUser().getEmail()}`);
+}
+
+function sendEmailIfNeeded(recipient, subject, message, shouldSend) {
+  if (!shouldSend) {
+    Logger.log("Kiri ei saadetud (kasutaja ei soovi).");
+    return;
+  }
+  MailApp.sendEmail(recipient, subject, message);
+  Logger.log(`Kiri saadetud aadressile: ${recipient}`);
+}
+
+/***********************
+ * PROMPTS FOR MENU
+ ***********************/
+function sendEmailIfNeededPrompt() {
+  const ui = SpreadsheetApp.getUi();
+  const email = ui.prompt('Sisesta saaja e-post:').getResponseText();
+  const subject = ui.prompt('Sisesta teema:').getResponseText();
+  const message = ui.prompt('Sisesta sõnum:').getResponseText();
+  sendEmailIfNeeded(email, subject, message, true);
+}
+
+function encodeDecodePrompt() {
+  const ui = SpreadsheetApp.getUi();
+  const text = ui.prompt('Sisesta tekst:').getResponseText();
+  const action = ui.prompt('Vali tegevus (encode/decode):').getResponseText().toLowerCase();
+  encodeDecodeMessage(text, action);
+}
+
+function onEditPrompt() {
+  SpreadsheetApp.getUi().alert('Lisa tekst A veergu lehele "synavara", et automaatselt tõlkida.');
+}
